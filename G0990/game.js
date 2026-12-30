@@ -88,8 +88,13 @@
   // Separate Level 2 competing hazard constraint (does not affect Level 1)
   const LEVEL_2_RULE = {
     enabled: false,
-    shiftInterval: 7.0,
-    shiftTimer: 0,
+    phase: "recovery", // warning | active | recovery
+    phaseTimer: 0,
+    warningDuration: 2.2,
+    activeDuration: 3.5,
+    recoveryDuration: 4.5,
+    target: null, // { x, y }
+    activeHazard: null,
     surgeBonus: 14,
     beaconDrainMultiplier: 1.35,
   };
@@ -164,7 +169,10 @@
     showFirstHint = currentLevel === 1;
     laterHazardsActive = cfg.laterHazardsActive;
     LEVEL_2_RULE.enabled = currentLevel === 2;
-    LEVEL_2_RULE.shiftTimer = 0;
+    LEVEL_2_RULE.phase = "recovery";
+    LEVEL_2_RULE.phaseTimer = 0;
+    LEVEL_2_RULE.target = null;
+    LEVEL_2_RULE.activeHazard = null;
     statusMessage = "";
     statusTimer = 0;
     invalidFlash = null;
@@ -413,28 +421,55 @@
       }
     }
 
-    // Level 2 competing hazard surge: periodically targets the busiest open exit corridor
+    // Level 2 competing hazard cycle: warning -> active -> recovery
     if (LEVEL_2_RULE.enabled) {
-      LEVEL_2_RULE.shiftTimer += dt;
-      if (LEVEL_2_RULE.shiftTimer >= LEVEL_2_RULE.shiftInterval) {
-        LEVEL_2_RULE.shiftTimer = 0;
-        const busiestExit = exits
-          .filter((ex) => ex.count < ex.capacity)
-          .sort((a, b) => b.count - a.count)[0];
-        if (busiestExit && hazards.length < 7) {
-          const tx = Math.max(80, Math.min(W - 80, busiestExit.x + (busiestExit.x < W / 2 ? 95 : -95)));
-          const ty = Math.max(60, Math.min(H - 60, busiestExit.y + busiestExit.h / 2));
-          if (!isPointInWall(tx, ty, 8)) {
-            hazards.push({
-              x: tx,
-              y: ty,
-              radius: 16 + LEVEL_2_RULE.surgeBonus * 0.5,
-              maxRadius: 90,
-              growth: 4.0,
-            });
-            statusMessage = "Competing hazard surging near busiest exit — reroute!";
-            statusTimer = 2.4;
+      LEVEL_2_RULE.phaseTimer += dt;
+      if (LEVEL_2_RULE.phase === "recovery") {
+        if (LEVEL_2_RULE.phaseTimer >= LEVEL_2_RULE.recoveryDuration) {
+          LEVEL_2_RULE.phase = "warning";
+          LEVEL_2_RULE.phaseTimer = 0;
+          const busiestExit = exits
+            .filter((ex) => ex.count < ex.capacity)
+            .sort((a, b) => b.count - a.count)[0];
+          if (busiestExit) {
+            const tx = Math.max(80, Math.min(W - 80, busiestExit.x + (busiestExit.x < W / 2 ? 95 : -95)));
+            const ty = Math.max(60, Math.min(H - 60, busiestExit.y + busiestExit.h / 2));
+            LEVEL_2_RULE.target = { x: tx, y: ty };
+            statusMessage = "Warning: Competing hazard forming near exit!";
+            statusTimer = LEVEL_2_RULE.warningDuration;
           }
+        }
+      } else if (LEVEL_2_RULE.phase === "warning") {
+        if (LEVEL_2_RULE.phaseTimer >= LEVEL_2_RULE.warningDuration) {
+          LEVEL_2_RULE.phase = "active";
+          LEVEL_2_RULE.phaseTimer = 0;
+          if (LEVEL_2_RULE.target && !isPointInWall(LEVEL_2_RULE.target.x, LEVEL_2_RULE.target.y, 8)) {
+            const h = {
+              x: LEVEL_2_RULE.target.x,
+              y: LEVEL_2_RULE.target.y,
+              radius: 26 + LEVEL_2_RULE.surgeBonus * 0.5,
+              maxRadius: 86,
+              growth: 6.0,
+              isSurge: true,
+            };
+            hazards.push(h);
+            LEVEL_2_RULE.activeHazard = h;
+            statusMessage = "Hazard surge ACTIVE — reroute evacuees!";
+            statusTimer = 2.0;
+          }
+        }
+      } else if (LEVEL_2_RULE.phase === "active") {
+        if (LEVEL_2_RULE.phaseTimer >= LEVEL_2_RULE.activeDuration) {
+          LEVEL_2_RULE.phase = "recovery";
+          LEVEL_2_RULE.phaseTimer = 0;
+          if (LEVEL_2_RULE.activeHazard) {
+            const idx = hazards.indexOf(LEVEL_2_RULE.activeHazard);
+            if (idx !== -1) hazards.splice(idx, 1);
+            LEVEL_2_RULE.activeHazard = null;
+          }
+          LEVEL_2_RULE.target = null;
+          statusMessage = "Recovery window — passage clear!";
+          statusTimer = 2.0;
         }
       }
     }
@@ -650,6 +685,25 @@
       ctx.beginPath();
       ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Level 2 visible warning telegraph before surge activates
+    if (LEVEL_2_RULE.enabled && LEVEL_2_RULE.phase === "warning" && LEVEL_2_RULE.target) {
+      const { x, y } = LEVEL_2_RULE.target;
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.015);
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 146, 60, ${0.45 + pulse * 0.55})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(x, y, 36 + pulse * 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#fdba74";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("SURGE", x, y + 4);
+      ctx.restore();
     }
 
     // Beacons (idle, selected, completed states)
