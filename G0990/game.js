@@ -36,10 +36,10 @@
     { x: 460, y: 16, w: 16, h: 120 },
     { x: 460, y: 290, w: 16, h: 180 },
 
-    { x: 660, y: 100, w: 16, h: 220 },
-    { x: 660, y: 390, w: 16, h: 174 },
+    { x: 660, y: 100, w: 16, h: 200 },
+    { x: 660, y: 370, w: 16, h: 154 },
 
-    { x: 460, y: 380, w: 130, h: 16 },
+    { x: 460, y: 360, w: 130, h: 16 },
   ];
 
   // Safe exits
@@ -158,13 +158,19 @@
     overlay.classList.remove("hidden");
   }
 
+  function mapPointerToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * W;
+    const y = ((clientY - rect.top) / rect.height) * H;
+    return {
+      x: Math.max(0, Math.min(W, x)),
+      y: Math.max(0, Math.min(H, y)),
+    };
+  }
+
   canvas.addEventListener("click", (e) => {
     if (state !== "running") return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = W / rect.width;
-    const scaleY = H / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
+    const { x, y } = mapPointerToCanvas(e.clientX, e.clientY);
 
     if (!isPointInWall(x, y, 6)) {
       beacons.push({ x, y, life: 12 });
