@@ -11,12 +11,18 @@
     <header class="hud">
       <div class="brand">
         <span class="badge">G0990</span>
-        <h1>Building Evacuation</h1>
+        <div>
+          <h1>Building Evacuation</h1>
+          <span class="sublabel">Level 1 · Tutorial</span>
+        </div>
       </div>
       <div class="stats">
-        <div class="stat">
-          <span class="label">Evacuated</span>
-          <span id="evacuated-count" class="value">0 / 0</span>
+        <div class="stat stat-progress">
+          <span class="label">Goal Progress</span>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+          <span id="evacuated-count" class="value">0 / 24</span>
         </div>
         <div class="stat">
           <span class="label">At Risk</span>
@@ -27,12 +33,12 @@
           <span id="lost-count" class="value danger">0</span>
         </div>
         <div class="stat">
-          <span class="label">Time</span>
+          <span class="label">Elapsed</span>
           <span id="timer" class="value">00:00</span>
         </div>
       </div>
       <div class="controls">
-        <button id="start-btn" class="btn primary">Start Evacuation</button>
+        <button id="start-btn" class="btn primary">Start</button>
         <button id="reset-btn" class="btn secondary">Reset</button>
       </div>
     </header>

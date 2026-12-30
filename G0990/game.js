@@ -10,6 +10,7 @@
   const overlayDesc = document.getElementById("overlay-desc");
 
   const evacuatedEl = document.getElementById("evacuated-count");
+  const progressFillEl = document.getElementById("progress-fill");
   const riskEl = document.getElementById("risk-count");
   const lostEl = document.getElementById("lost-count");
   const timerEl = document.getElementById("timer");
@@ -138,9 +139,12 @@
     updateHUD();
   }
 
-  function updateHUD() {
+  function updateHUD(force = false) {
+    if (state === "ended" && !force) return;
     const atRisk = people.length;
-    evacuatedEl.textContent = `${evacuated} / ${TOTAL_PEOPLE}`;
+    const pct = Math.min(100, Math.round((evacuated / TOTAL_PEOPLE) * 100));
+    evacuatedEl.textContent = `${evacuated} / ${TOTAL_PEOPLE} (${pct}%)`;
+    if (progressFillEl) progressFillEl.style.width = `${pct}%`;
     riskEl.textContent = `${atRisk}`;
     lostEl.textContent = `${lost}`;
 
@@ -172,12 +176,13 @@
   }
 
   function endGame() {
+    updateHUD(true); // freeze final readout on completion
     state = "ended";
-    startBtn.textContent = "Start Evacuation";
+    startBtn.textContent = "Start";
     startBtn.disabled = false;
     overlayTitle.textContent =
       evacuated >= TOTAL_PEOPLE * 0.75 ? "Evacuation Complete!" : "Evacuation Ended";
-    overlayDesc.textContent = `Evacuated: ${evacuated} | Lost: ${lost} | Time: ${timerEl.textContent}`;
+    overlayDesc.textContent = `Evacuated: ${evacuated} / ${TOTAL_PEOPLE} | Lost: ${lost} | Elapsed: ${timerEl.textContent}`;
     overlayStartBtn.textContent = "Play Again";
     overlay.classList.remove("hidden");
   }
