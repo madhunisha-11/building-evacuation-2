@@ -42,11 +42,11 @@
     { x: 460, y: 360, w: 130, h: 16 },
   ];
 
-  // Safe exits (interactive objects with position, shape, state, and resetValue)
+  // Safe exits (interactive objects with position, shape, state, capacity, and resetValue)
   const exits = [
-    { x: 24, y: 265, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", resetValue: { state: "idle", count: 0 }, count: 0 },
-    { x: W - 50, y: 60, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", resetValue: { state: "idle", count: 0 }, count: 0 },
-    { x: W - 50, y: H - 140, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", resetValue: { state: "idle", count: 0 }, count: 0 },
+    { x: 24, y: 265, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", capacity: 10, resetValue: { state: "idle", count: 0 }, count: 0 },
+    { x: W - 50, y: 60, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", capacity: 10, resetValue: { state: "idle", count: 0 }, count: 0 },
+    { x: W - 50, y: H - 140, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", capacity: 10, resetValue: { state: "idle", count: 0 }, count: 0 },
   ];
 
   // Deterministic opening arrangement for evacuees
@@ -70,6 +70,8 @@
   let hazardTimer = 0;
   let showFirstHint = true;
   let laterHazardsActive = false;
+  const heldKeys = new Set();
+  const cursor = { x: 560, y: 250, visible: false };
 
   function circleRectCollide(cx, cy, cr, r) {
     const closestX = Math.max(r.x, Math.min(cx, r.x + r.w));
@@ -184,36 +186,75 @@
     };
   }
 
+  // Shared actions mapped from both pointer and keyboard
+  function placeBeaconAt(x, y) {
+    if (state !== "running") return false;
+    if (isPointInWall(x, y, 6)) return false;
+    for (const b of beacons) {
+      if (b.state === "selected") b.state = "idle";
+    }
+    beacons.push({
+      x,
+      y,
+      radius: 18,
+      shape: "circle",
+      life: 12,
+      state: "selected",
+      resetValue: { state: "idle", life: 12 },
+    });
+    showFirstHint = false;
+    if (beacons.length > 5) {
+      beacons.shift();
+    }
+    return true;
+  }
+
+  function toggleExitSelection(index) {
+    if (state !== "running") return;
+    const ex = exits[index];
+    if (!ex || ex.state === "completed") return;
+    ex.state = ex.state === "selected" ? "idle" : "selected";
+  }
+
   canvas.addEventListener("click", (e) => {
     if (state !== "running") return;
     const { x, y } = mapPointerToCanvas(e.clientX, e.clientY);
 
-    // Check if an exit was clicked to toggle its selected state
-    for (const ex of exits) {
+    for (let i = 0; i < exits.length; i++) {
+      const ex = exits[i];
       if (x >= ex.x && x <= ex.x + ex.w && y >= ex.y && y <= ex.y + ex.h) {
-        ex.state = ex.state === "selected" ? "idle" : "selected";
+        toggleExitSelection(i);
         return;
       }
     }
 
-    if (!isPointInWall(x, y, 6)) {
-      for (const b of beacons) {
-        if (b.state === "selected") b.state = "idle";
-      }
-      beacons.push({
-        x,
-        y,
-        radius: 18,
-        shape: "circle",
-        life: 12,
-        state: "selected",
-        resetValue: { state: "idle", life: 12 },
-      });
-      showFirstHint = false;
-      if (beacons.length > 5) {
-        beacons.shift();
+    placeBeaconAt(x, y);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+      e.preventDefault();
+    }
+    if (state !== "running") return;
+
+    if (!heldKeys.has(key)) {
+      if (key === " " || key === "enter") {
+        cursor.visible = true;
+        placeBeaconAt(cursor.x, cursor.y);
+      } else if (key === "1" || key === "2" || key === "3") {
+        toggleExitSelection(Number(key) - 1);
       }
     }
+    heldKeys.add(key);
+  });
+
+  window.addEventListener("keyup", (e) => {
+    heldKeys.delete(e.key.toLowerCase());
+  });
+
+  window.addEventListener("blur", () => {
+    heldKeys.clear();
   });
 
   startBtn.addEventListener("click", startGame);
@@ -225,6 +266,21 @@
 
     elapsed += dt;
     hazardTimer += dt;
+
+    // Move keyboard cursor from held keys
+    const cursorSpeed = 260;
+    let cdx = 0;
+    let cdy = 0;
+    if (heldKeys.has("arrowleft") || heldKeys.has("a")) cdx -= 1;
+    if (heldKeys.has("arrowright") || heldKeys.has("d")) cdx += 1;
+    if (heldKeys.has("arrowup") || heldKeys.has("w")) cdy -= 1;
+    if (heldKeys.has("arrowdown") || heldKeys.has("s")) cdy += 1;
+    if (cdx !== 0 || cdy !== 0) {
+      cursor.visible = true;
+      const len = Math.hypot(cdx, cdy) || 1;
+      cursor.x = Math.max(24, Math.min(W - 24, cursor.x + (cdx / len) * cursorSpeed * dt));
+      cursor.y = Math.max(24, Math.min(H - 24, cursor.y + (cdy / len) * cursorSpeed * dt));
+    }
 
     // Update beacons
     for (let i = beacons.length - 1; i >= 0; i--) {
@@ -257,12 +313,14 @@
     for (let i = people.length - 1; i >= 0; i--) {
       const p = people[i];
 
-      // Check exit reached
-      const reachedExit = exits.find((ex) => circleRectCollide(p.x, p.y, p.radius, ex));
+      // Check exit reached (only if exit has remaining capacity)
+      const reachedExit = exits.find(
+        (ex) => ex.count < ex.capacity && circleRectCollide(p.x, p.y, p.radius, ex)
+      );
       if (reachedExit) {
         evacuated++;
         reachedExit.count++;
-        if (reachedExit.count >= 4) {
+        if (reachedExit.count >= reachedExit.capacity) {
           reachedExit.state = "completed";
         }
         people.splice(i, 1);
@@ -297,11 +355,17 @@
 
       if (!target) {
         for (const ex of exits) {
+          if (ex.count >= ex.capacity) continue;
           const cx = ex.x + ex.w / 2;
           const cy = ex.y + ex.h / 2;
+          const blockedByHazard = hazards.some(
+            (h) => Math.hypot(cx - h.x, cy - h.y) < h.radius + 35
+          );
+          if (blockedByHazard) continue;
           const d = Math.hypot(cx - p.x, cy - p.y);
-          if (d < bestDist) {
-            bestDist = d;
+          const score = ex.state === "selected" ? d * 0.65 : d;
+          if (score < bestDist) {
+            bestDist = score;
             target = { x: cx, y: cy };
           }
         }
@@ -410,7 +474,7 @@
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(
-        ex.state === "completed" ? "✓" : ex.label,
+        ex.state === "completed" ? "FULL" : `${ex.count}/${ex.capacity}`,
         ex.x + ex.w / 2,
         ex.y + ex.h / 2 + 4
       );
@@ -455,6 +519,21 @@
       ctx.strokeStyle = "#94a3b8";
       ctx.lineWidth = 1;
       ctx.strokeRect(w.x, w.y, w.w, w.h);
+    }
+
+    // Keyboard cursor
+    if (state === "running" && cursor.visible) {
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cursor.x, cursor.y, 12, 0, Math.PI * 2);
+      ctx.moveTo(cursor.x - 16, cursor.y);
+      ctx.lineTo(cursor.x + 16, cursor.y);
+      ctx.moveTo(cursor.x, cursor.y - 16);
+      ctx.lineTo(cursor.x, cursor.y + 16);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // First-interaction tutorial hint (removed after first beacon placed)
