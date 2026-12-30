@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0990 — Building Evacuation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="brand">
+        <span class="badge">G0990</span>
+        <h1>Building Evacuation</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Evacuated</span>
+          <span id="evacuated-count" class="value">0 / 0</span>
+        </div>
+        <div class="stat">
+          <span class="label">At Risk</span>
+          <span id="risk-count" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Lost</span>
+          <span id="lost-count" class="value danger">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Time</span>
+          <span id="timer" class="value">00:00</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="start-btn" class="btn primary">Start Evacuation</button>
+        <button id="reset-btn" class="btn secondary">Reset</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="960" height="580"></canvas>
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlay-title">Emergency Evacuation</h2>
+          <p id="overlay-desc">
+            Fire is spreading through the building. Click anywhere on the floor to place
+            <strong>Guidance Beacons</strong> that direct people toward the green
+            <strong>EXITS</strong>.
+          </p>
+          <button id="overlay-start-btn" class="btn primary large">Start Evacuation</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="legend">
+      <span><i class="dot person"></i> Evacuee</span>
+      <span><i class="dot exit"></i> Safe Exit</span>
+      <span><i class="dot beacon"></i> Guidance Beacon (Click to place)</span>
+      <span><i class="dot fire"></i> Spreading Fire</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
