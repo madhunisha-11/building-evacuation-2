@@ -24,3 +24,16 @@ Single-screen 2D emergency evacuation game built with HTML5 Canvas (`960 × 540`
 
 ## Blockers Found
 - None in core Level 1 logic (`game.js`, `index.html`, `style.css`). Ready for Level 2.
+
+## Regression Test Log (Step 19)
+
+> Note: Automated browser execution (`chrome_devtools` MCP) is unavailable in this environment, so runtime visual/console checks are marked as **Unrun (manual browser check required)** and static/logic checks are marked **Verified**.
+
+| Area | Test Case | Status / Result |
+| --- | --- | --- |
+| **L1 → L2 Flow** | Start → clear L1 (`>= 18` evacuated, `< 6` lost) → click **Next Level →** → clear L2 (`>= 16` evacuated, `< 7` lost, `>= 1` beacon) → **Play Again** | **Verified (code)**: `Next Level →` sets `currentLevel = 2` and clears transient state; **Play Again** restores `currentLevel = 1`. |
+| **Keyboard & Pointer** | Place beacon via click and `Space`/`Enter`; move cursor via `WASD`/Arrows; toggle exits via click and `1–3`; `blur` clears `heldKeys` | **Verified (code)**: Both input paths route to `placeBeaconAt(x, y)` and `toggleExitSelection(index)`. |
+| **Boundary Cases** | Click inside wall (`pad = 6`), inside fire hazard, or duplicate beacon within `12px`; pointer clamped to `[0, 960] × [0, 540]` | **Verified (code)**: Rejected with red ring + `×` (`invalidFlash`), warning cue, and banner message. |
+| **Failure & Single Result** | Trigger `lost >= maxLost` or `evacuated < winTarget` or L2 `beaconsPlaced < 1` | **Verified (code)**: `resultShown` guard prevents duplicate end overlays; exact failure reason shown. |
+| **Three Restarts** | Press `R` / click **Retry (R)** three times across L1 and L2 | **Verified (code)**: `resetGame()` resets `currentLevel` from `LEVELS[currentLevel]`, resets `LEVEL_2_RULE`, `fxEffects`, `beacons`, `exits`, `people`, and `hazards`; single `requestAnimationFrame(loop)` preserved. |
+| **Live Browser / Audio / Visuals** | Open `index.html` in browser, verify console clean, test muted & unmuted Web Audio cues | **Unrun** (`chrome_devtools` MCP not available in this environment). |
