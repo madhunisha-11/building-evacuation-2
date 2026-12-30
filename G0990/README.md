@@ -37,3 +37,20 @@ Single-screen 2D emergency evacuation game built with HTML5 Canvas (`960 × 540`
 | **Failure & Single Result** | Trigger `lost >= maxLost` or `evacuated < winTarget` or L2 `beaconsPlaced < 1` | **Verified (code)**: `resultShown` guard prevents duplicate end overlays; exact failure reason shown. |
 | **Three Restarts** | Press `R` / click **Retry (R)** three times across L1 and L2 | **Verified (code)**: `resetGame()` resets `currentLevel` from `LEVELS[currentLevel]`, resets `LEVEL_2_RULE`, `fxEffects`, `beacons`, `exits`, `people`, and `hazards`; single `requestAnimationFrame(loop)` preserved. |
 | **Live Browser / Audio / Visuals** | Open `index.html` in browser, verify console clean, test muted & unmuted Web Audio cues | **Unrun** (`chrome_devtools` MCP not available in this environment). |
+
+## Static Release Summary (Step 20)
+
+- **Files (relative paths only)**: `index.html`, `style.css`, `game.js`, `README.md`.
+- **Playable Objective**: Safely direct evacuees through exits while hazards spread in building evacuation.
+- **No Debug Overlays**: Confirmed no debug HUD or console spam remains in `game.js`.
+
+### Winning Steps
+- **Level 1 · Tutorial**: Click **Start Evacuation**, place Guidance Beacons (`Click` or `Space`/`Enter`) to guide evacuees away from the office fire toward open green exits (`1–3` or click to prioritize), and evacuate at least **18 / 24** with fewer than **6 lost**.
+- **Level 2 · Competing Hazards**: Click **Next Level →**. Adapt to the 3-phase competing hazard cycle (`warning` → `active` → `recovery`) and faster beacon decay (`1.25×`). Place at least **1 beacon**, evacuate at least **16 / 24** with fewer than **7 lost**, then click **Play Again** to return to Level 1.
+
+### AI Assistance & Team Changes
+- Developed iteratively across Steps 01–20 with AI assistance (Antigravity) for canvas layout, interactive object states, unified keyboard/pointer controls, HUD, Level 2 competing hazard rules, motion feedback, Web Audio cues, and documentation.
+- All game files are contained cleanly inside `G0990/`.
+
+### Open Issues
+- Automated browser verification (`chrome_devtools` MCP) was not available in this environment; a quick manual check of `G0990/index.html` in a browser (console, audio/mute toggle, and visual layout) is recommended before final sign-off.
