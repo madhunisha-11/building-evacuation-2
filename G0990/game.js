@@ -18,6 +18,8 @@
   const W = canvas.width;
   const H = canvas.height;
   const TOTAL_PEOPLE = 24;
+  const WIN_TARGET = 18;
+  const MAX_LOST = 6;
 
   // Building walls (x, y, w, h)
   const walls = [
@@ -165,25 +167,27 @@
 
   function resetGame() {
     state = "idle";
+    heldKeys.clear();
+    cursor.visible = false;
     initGame();
     overlayTitle.textContent = "Emergency Evacuation";
     overlayDesc.innerHTML =
-      "Fire is spreading through the building. Click anywhere on the floor to place <strong>Guidance Beacons</strong> that direct people toward the green <strong>EXITS</strong>.";
+      `Save at least <strong>${WIN_TARGET} of ${TOTAL_PEOPLE}</strong> evacuees. Failing condition: <strong>${MAX_LOST} lost</strong> to fire. Click or press <strong>Space</strong> to place Guidance Beacons.`;
     overlayStartBtn.textContent = "Start Evacuation";
     overlay.classList.remove("hidden");
-    startBtn.textContent = "Start Evacuation";
+    startBtn.textContent = "Start";
     startBtn.disabled = false;
   }
 
-  function endGame() {
+  function endGame(won, reason) {
     updateHUD(true); // freeze final readout on completion
     state = "ended";
+    heldKeys.clear();
     startBtn.textContent = "Start";
     startBtn.disabled = false;
-    overlayTitle.textContent =
-      evacuated >= TOTAL_PEOPLE * 0.75 ? "Evacuation Complete!" : "Evacuation Ended";
-    overlayDesc.textContent = `Evacuated: ${evacuated} / ${TOTAL_PEOPLE} | Lost: ${lost} | Elapsed: ${timerEl.textContent}`;
-    overlayStartBtn.textContent = "Play Again";
+    overlayTitle.textContent = won ? "Evacuation Complete!" : "Evacuation Failed";
+    overlayDesc.textContent = `${reason} — Evacuated: ${evacuated} / ${TOTAL_PEOPLE} | Lost: ${lost} | Elapsed: ${timerEl.textContent}`;
+    overlayStartBtn.textContent = "Retry (R)";
     overlay.classList.remove("hidden");
   }
 
@@ -258,6 +262,10 @@
     const key = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
       e.preventDefault();
+    }
+    if (key === "r" && !heldKeys.has(key)) {
+      resetGame();
+      return;
     }
     if (state !== "running") return;
 
@@ -458,8 +466,14 @@
 
     updateHUD();
 
-    if (people.length === 0) {
-      endGame();
+    if (lost >= MAX_LOST) {
+      endGame(false, `Too many casualties (${lost} lost reached limit of ${MAX_LOST})`);
+    } else if (people.length === 0) {
+      if (evacuated >= WIN_TARGET) {
+        endGame(true, `Goal met: ${evacuated} evacuated (target ${WIN_TARGET})`);
+      } else {
+        endGame(false, `Only ${evacuated} evacuated (needed ${WIN_TARGET})`);
+      }
     }
   }
 
