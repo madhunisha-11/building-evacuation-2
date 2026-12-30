@@ -205,6 +205,9 @@
       statusTimer = 1.6;
       return false;
     }
+    if (beacons.some((b) => Math.hypot(b.x - x, b.y - y) < 12)) {
+      return false;
+    }
     for (const b of beacons) {
       if (b.state === "selected") b.state = "idle";
     }
@@ -333,11 +336,16 @@
     for (let i = people.length - 1; i >= 0; i--) {
       const p = people[i];
 
-      // Check exit reached (only if exit has remaining capacity)
+      // Check exit reached (exact state & sprite bounds, prevent double credit)
+      if (p.state === "completed") continue;
       const reachedExit = exits.find(
-        (ex) => ex.count < ex.capacity && circleRectCollide(p.x, p.y, p.radius, ex)
+        (ex) =>
+          ex.state !== "completed" &&
+          ex.count < ex.capacity &&
+          circleRectCollide(p.x, p.y, p.radius, ex)
       );
       if (reachedExit) {
+        p.state = "completed";
         evacuated++;
         reachedExit.count++;
         if (reachedExit.count >= reachedExit.capacity) {
