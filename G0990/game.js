@@ -145,6 +145,8 @@
   let statusMessage = "";
   let statusTimer = 0;
   let invalidFlash = null;
+  let resultShown = false;
+  let beaconsPlaced = 0;
   const heldKeys = new Set();
   const cursor = { x: 560, y: 250, visible: false };
 
@@ -194,6 +196,8 @@
     statusMessage = "";
     statusTimer = 0;
     invalidFlash = null;
+    resultShown = false;
+    beaconsPlaced = 0;
 
     // Reset exits to opening state using level config capacity
     const cap = cfg.exitCapacity || 10;
@@ -276,6 +280,8 @@
   }
 
   function endGame(won, reason) {
+    if (resultShown) return; // ensure only one result appears per run
+    resultShown = true;
     updateHUD(true); // freeze final readout on completion
     state = "ended";
     heldKeys.clear();
@@ -337,6 +343,7 @@
       resetValue: { state: "idle", life: 12 },
     });
     showFirstHint = false;
+    beaconsPlaced++;
     if (beacons.length > 5) {
       beacons.shift();
     }
@@ -633,10 +640,12 @@
     if (lost >= maxLost) {
       endGame(false, `Too many casualties (${lost} lost reached limit of ${maxLost})`);
     } else if (people.length === 0) {
-      if (evacuated >= winTarget) {
-        endGame(true, `Goal met: ${evacuated} evacuated (target ${winTarget})`);
-      } else {
+      if (evacuated < winTarget) {
         endGame(false, `Only ${evacuated} evacuated (needed ${winTarget})`);
+      } else if (currentLevel === 2 && beaconsPlaced < 1) {
+        endGame(false, "Must actively direct evacuees with at least 1 beacon");
+      } else {
+        endGame(true, `All mandatory conditions met: ${evacuated} evacuated (target ${winTarget})`);
       }
     }
   }
