@@ -28,6 +28,9 @@
     1: {
       name: "Level 1 · Tutorial",
       laterHazardsActive: false,
+      winTarget: 18,
+      maxLost: 6,
+      exitCapacity: 10,
       walls: [
         { x: 0, y: 0, w: W, h: 16 },
         { x: 0, y: H - 16, w: W, h: 16 },
@@ -56,6 +59,15 @@
     2: {
       name: "Level 2 · Competing Hazards",
       laterHazardsActive: true,
+      winTarget: 16,
+      maxLost: 7,
+      exitCapacity: 10,
+      surgeLimits: {
+        warningDuration: 2.5,
+        activeDuration: 3.2,
+        recoveryDuration: 5.0,
+        beaconDrainMultiplier: 1.25,
+      },
       walls: [
         { x: 0, y: 0, w: W, h: 16 },
         { x: 0, y: H - 16, w: W, h: 16 },
@@ -173,12 +185,20 @@
     LEVEL_2_RULE.phaseTimer = 0;
     LEVEL_2_RULE.target = null;
     LEVEL_2_RULE.activeHazard = null;
+    if (cfg.surgeLimits) {
+      LEVEL_2_RULE.warningDuration = cfg.surgeLimits.warningDuration;
+      LEVEL_2_RULE.activeDuration = cfg.surgeLimits.activeDuration;
+      LEVEL_2_RULE.recoveryDuration = cfg.surgeLimits.recoveryDuration;
+      LEVEL_2_RULE.beaconDrainMultiplier = cfg.surgeLimits.beaconDrainMultiplier;
+    }
     statusMessage = "";
     statusTimer = 0;
     invalidFlash = null;
 
-    // Reset exits to opening state
+    // Reset exits to opening state using level config capacity
+    const cap = cfg.exitCapacity || 10;
     for (const ex of exits) {
+      ex.capacity = cap;
       ex.state = ex.resetValue.state;
       ex.count = ex.resetValue.count;
     }
@@ -607,13 +627,16 @@
 
     updateHUD();
 
-    if (lost >= MAX_LOST) {
-      endGame(false, `Too many casualties (${lost} lost reached limit of ${MAX_LOST})`);
+    const cfg = LEVELS[currentLevel];
+    const maxLost = cfg.maxLost || MAX_LOST;
+    const winTarget = cfg.winTarget || WIN_TARGET;
+    if (lost >= maxLost) {
+      endGame(false, `Too many casualties (${lost} lost reached limit of ${maxLost})`);
     } else if (people.length === 0) {
-      if (evacuated >= WIN_TARGET) {
-        endGame(true, `Goal met: ${evacuated} evacuated (target ${WIN_TARGET})`);
+      if (evacuated >= winTarget) {
+        endGame(true, `Goal met: ${evacuated} evacuated (target ${winTarget})`);
       } else {
-        endGame(false, `Only ${evacuated} evacuated (needed ${WIN_TARGET})`);
+        endGame(false, `Only ${evacuated} evacuated (needed ${winTarget})`);
       }
     }
   }
