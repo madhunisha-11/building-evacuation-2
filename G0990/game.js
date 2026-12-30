@@ -145,8 +145,11 @@
   let statusMessage = "";
   let statusTimer = 0;
   let invalidFlash = null;
+  let fxEffects = [];
   let resultShown = false;
   let beaconsPlaced = 0;
+  const reducedMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const heldKeys = new Set();
   const cursor = { x: 560, y: 250, visible: false };
 
@@ -196,6 +199,7 @@
     statusMessage = "";
     statusTimer = 0;
     invalidFlash = null;
+    fxEffects = [];
     resultShown = false;
     beaconsPlaced = 0;
 
@@ -344,6 +348,9 @@
     });
     showFirstHint = false;
     beaconsPlaced++;
+    if (!reducedMotion) {
+      fxEffects.push({ x, y, r: 10, maxR: 44, life: 0.4, maxLife: 0.4, color: "250, 204, 21" });
+    }
     if (beacons.length > 5) {
       beacons.shift();
     }
@@ -415,6 +422,16 @@
     if (invalidFlash) {
       invalidFlash.life -= dt;
       if (invalidFlash.life <= 0) invalidFlash = null;
+    }
+    for (let i = fxEffects.length - 1; i >= 0; i--) {
+      const fx = fxEffects[i];
+      fx.life -= dt;
+      if (fx.life <= 0) {
+        fxEffects.splice(i, 1);
+      } else {
+        const t = 1 - fx.life / fx.maxLife;
+        fx.r = 10 + (fx.maxR - 10) * t;
+      }
     }
 
     // Move keyboard cursor from held keys
@@ -529,6 +546,17 @@
         p.state = "completed";
         evacuated++;
         reachedExit.count++;
+        if (!reducedMotion) {
+          fxEffects.push({
+            x: reachedExit.x + reachedExit.w / 2,
+            y: reachedExit.y + reachedExit.h / 2,
+            r: 12,
+            maxR: 46,
+            life: 0.45,
+            maxLife: 0.45,
+            color: "74, 222, 128",
+          });
+        }
         if (reachedExit.count >= reachedExit.capacity) {
           reachedExit.state = "completed";
           statusMessage = "Exit at capacity — rerouting evacuees!";
@@ -782,13 +810,28 @@
       ctx.restore();
     }
 
-    // Invalid placement flash
+    // State-driven motion feedback ripples (beacon placement & exit success)
+    for (const fx of fxEffects) {
+      const a = Math.max(0, fx.life / fx.maxLife);
+      ctx.strokeStyle = `rgba(${fx.color}, ${a * 0.85})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Distinct invalid placement cue (red ring + X mark)
     if (invalidFlash) {
       const a = Math.min(1, invalidFlash.life / 0.45);
+      const r = reducedMotion ? 14 : 12 + (1 - a) * 10;
       ctx.strokeStyle = `rgba(239, 68, 68, ${a})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(invalidFlash.x, invalidFlash.y, 16, 0, Math.PI * 2);
+      ctx.arc(invalidFlash.x, invalidFlash.y, r, 0, Math.PI * 2);
+      ctx.moveTo(invalidFlash.x - 6, invalidFlash.y - 6);
+      ctx.lineTo(invalidFlash.x + 6, invalidFlash.y + 6);
+      ctx.moveTo(invalidFlash.x + 6, invalidFlash.y - 6);
+      ctx.lineTo(invalidFlash.x - 6, invalidFlash.y + 6);
       ctx.stroke();
     }
 
