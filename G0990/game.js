@@ -42,11 +42,21 @@
     { x: 460, y: 360, w: 130, h: 16 },
   ];
 
-  // Safe exits
+  // Safe exits (interactive objects with position, shape, state, and resetValue)
   const exits = [
-    { x: 24, y: 265, w: 26, h: 70, label: "EXIT" },
-    { x: W - 50, y: 60, w: 26, h: 70, label: "EXIT" },
-    { x: W - 50, y: H - 140, w: 26, h: 70, label: "EXIT" },
+    { x: 24, y: 265, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", resetValue: { state: "idle", count: 0 }, count: 0 },
+    { x: W - 50, y: 60, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", resetValue: { state: "idle", count: 0 }, count: 0 },
+    { x: W - 50, y: H - 140, w: 26, h: 70, shape: "rect", label: "EXIT", state: "idle", resetValue: { state: "idle", count: 0 }, count: 0 },
+  ];
+
+  // Deterministic opening arrangement for evacuees
+  const OPENING_PEOPLE = [
+    { x: 90, y: 80 }, { x: 140, y: 95 }, { x: 110, y: 150 }, { x: 165, y: 170 },
+    { x: 95, y: 230 }, { x: 150, y: 310 }, { x: 105, y: 390 }, { x: 160, y: 450 },
+    { x: 280, y: 70 }, { x: 390, y: 75 }, { x: 285, y: 160 }, { x: 410, y: 165 },
+    { x: 285, y: 290 }, { x: 350, y: 340 }, { x: 410, y: 420 }, { x: 310, y: 470 },
+    { x: 520, y: 70 }, { x: 600, y: 110 }, { x: 530, y: 310 }, { x: 605, y: 430 },
+    { x: 730, y: 140 }, { x: 820, y: 210 }, { x: 740, y: 330 }, { x: 830, y: 420 },
   ];
 
   let state = "idle"; // idle | running | ended
@@ -90,23 +100,26 @@
     showFirstHint = true;
     laterHazardsActive = false;
 
-    // Spawn evacuees in safe rooms
-    let attempts = 0;
-    while (people.length < TOTAL_PEOPLE && attempts < 1000) {
-      attempts++;
-      const x = 80 + Math.random() * (W - 180);
-      const y = 50 + Math.random() * (H - 100);
-      if (!isPointInWall(x, y, 14)) {
-        people.push({
-          x,
-          y,
-          vx: (Math.random() - 0.5) * 40,
-          vy: (Math.random() - 0.5) * 40,
-          radius: 7,
-          speed: 58 + Math.random() * 18,
-          panic: 0,
-        });
-      }
+    // Reset exits to opening state
+    for (const ex of exits) {
+      ex.state = ex.resetValue.state;
+      ex.count = ex.resetValue.count;
+    }
+
+    // Spawn evacuees in deterministic opening arrangement
+    for (let i = 0; i < OPENING_PEOPLE.length; i++) {
+      const pos = OPENING_PEOPLE[i];
+      people.push({
+        x: pos.x,
+        y: pos.y,
+        vx: 0,
+        vy: 0,
+        radius: 7,
+        shape: "circle",
+        speed: 62,
+        state: "idle",
+        resetValue: { x: pos.x, y: pos.y, state: "idle" },
+      });
     }
 
     // Initial fire source (later hazards remain inactive during tutorial)
@@ -175,8 +188,27 @@
     if (state !== "running") return;
     const { x, y } = mapPointerToCanvas(e.clientX, e.clientY);
 
+    // Check if an exit was clicked to toggle its selected state
+    for (const ex of exits) {
+      if (x >= ex.x && x <= ex.x + ex.w && y >= ex.y && y <= ex.y + ex.h) {
+        ex.state = ex.state === "selected" ? "idle" : "selected";
+        return;
+      }
+    }
+
     if (!isPointInWall(x, y, 6)) {
-      beacons.push({ x, y, life: 12 });
+      for (const b of beacons) {
+        if (b.state === "selected") b.state = "idle";
+      }
+      beacons.push({
+        x,
+        y,
+        radius: 18,
+        shape: "circle",
+        life: 12,
+        state: "selected",
+        resetValue: { state: "idle", life: 12 },
+      });
       showFirstHint = false;
       if (beacons.length > 5) {
         beacons.shift();
@@ -226,9 +258,13 @@
       const p = people[i];
 
       // Check exit reached
-      const inExit = exits.some((ex) => circleRectCollide(p.x, p.y, p.radius, ex));
-      if (inExit) {
+      const reachedExit = exits.find((ex) => circleRectCollide(p.x, p.y, p.radius, ex));
+      if (reachedExit) {
         evacuated++;
+        reachedExit.count++;
+        if (reachedExit.count >= 4) {
+          reachedExit.state = "completed";
+        }
         people.splice(i, 1);
         continue;
       }
@@ -352,18 +388,32 @@
     ctx.fillText("CORRIDOR", 560, 260);
     ctx.fillText("EXIT HALL", 810, 270);
 
-    // Exits
+    // Exits (idle, selected, completed states)
     for (const ex of exits) {
-      ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
+      if (ex.state === "completed") {
+        ctx.fillStyle = "rgba(16, 185, 129, 0.45)";
+        ctx.strokeStyle = "#6ee7b7";
+        ctx.lineWidth = 2.5;
+      } else if (ex.state === "selected") {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+      } else {
+        ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 2;
+      }
       ctx.fillRect(ex.x, ex.y, ex.w, ex.h);
-      ctx.strokeStyle = "#22c55e";
-      ctx.lineWidth = 2;
       ctx.strokeRect(ex.x, ex.y, ex.w, ex.h);
 
-      ctx.fillStyle = "#4ade80";
+      ctx.fillStyle = ex.state === "selected" ? "#ffffff" : "#4ade80";
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(ex.label, ex.x + ex.w / 2, ex.y + ex.h / 2 + 4);
+      ctx.fillText(
+        ex.state === "completed" ? "✓" : ex.label,
+        ex.x + ex.w / 2,
+        ex.y + ex.h / 2 + 4
+      );
     }
 
     // Hazards (fire)
@@ -378,16 +428,21 @@
       ctx.fill();
     }
 
-    // Beacons
+    // Beacons (idle, selected, completed states)
     for (const b of beacons) {
       const alpha = Math.min(1, b.life / 3);
-      ctx.strokeStyle = `rgba(250, 204, 21, ${alpha * 0.6})`;
-      ctx.lineWidth = 2;
+      const isSelected = b.state === "selected";
+      ctx.strokeStyle = isSelected
+        ? `rgba(255, 255, 255, ${alpha * 0.9})`
+        : `rgba(250, 204, 21, ${alpha * 0.6})`;
+      ctx.lineWidth = isSelected ? 2.5 : 2;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 18, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = `rgba(250, 204, 21, ${alpha})`;
+      ctx.fillStyle = isSelected
+        ? `rgba(56, 189, 248, ${alpha})`
+        : `rgba(250, 204, 21, ${alpha})`;
       ctx.beginPath();
       ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
       ctx.fill();
