@@ -85,6 +85,15 @@
     },
   };
 
+  // Separate Level 2 competing hazard constraint (does not affect Level 1)
+  const LEVEL_2_RULE = {
+    enabled: false,
+    shiftInterval: 7.0,
+    shiftTimer: 0,
+    surgeBonus: 14,
+    beaconDrainMultiplier: 1.35,
+  };
+
   let currentLevel = 1;
   let walls = LEVELS[1].walls;
 
@@ -154,6 +163,8 @@
     hazardTimer = 0;
     showFirstHint = currentLevel === 1;
     laterHazardsActive = cfg.laterHazardsActive;
+    LEVEL_2_RULE.enabled = currentLevel === 2;
+    LEVEL_2_RULE.shiftTimer = 0;
     statusMessage = "";
     statusTimer = 0;
     invalidFlash = null;
@@ -386,9 +397,10 @@
       cursor.y = Math.max(24, Math.min(H - 24, cursor.y + (cdy / len) * cursorSpeed * dt));
     }
 
-    // Update beacons
+    // Update beacons (faster decay in Level 2 due to competing smoke/heat)
+    const beaconDrain = LEVEL_2_RULE.enabled ? LEVEL_2_RULE.beaconDrainMultiplier : 1;
     for (let i = beacons.length - 1; i >= 0; i--) {
-      beacons[i].life -= dt;
+      beacons[i].life -= dt * beaconDrain;
       if (beacons[i].life <= 0) {
         beacons.splice(i, 1);
       }
@@ -398,6 +410,32 @@
     for (const h of hazards) {
       if (h.radius < h.maxRadius) {
         h.radius += h.growth * dt;
+      }
+    }
+
+    // Level 2 competing hazard surge: periodically targets the busiest open exit corridor
+    if (LEVEL_2_RULE.enabled) {
+      LEVEL_2_RULE.shiftTimer += dt;
+      if (LEVEL_2_RULE.shiftTimer >= LEVEL_2_RULE.shiftInterval) {
+        LEVEL_2_RULE.shiftTimer = 0;
+        const busiestExit = exits
+          .filter((ex) => ex.count < ex.capacity)
+          .sort((a, b) => b.count - a.count)[0];
+        if (busiestExit && hazards.length < 7) {
+          const tx = Math.max(80, Math.min(W - 80, busiestExit.x + (busiestExit.x < W / 2 ? 95 : -95)));
+          const ty = Math.max(60, Math.min(H - 60, busiestExit.y + busiestExit.h / 2));
+          if (!isPointInWall(tx, ty, 8)) {
+            hazards.push({
+              x: tx,
+              y: ty,
+              radius: 16 + LEVEL_2_RULE.surgeBonus * 0.5,
+              maxRadius: 90,
+              growth: 4.0,
+            });
+            statusMessage = "Competing hazard surging near busiest exit — reroute!";
+            statusTimer = 2.4;
+          }
+        }
       }
     }
 
