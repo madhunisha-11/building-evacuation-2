@@ -314,6 +314,9 @@
   function startGame() {
     ensureAudio();
     if (state === "ended") {
+      if (currentLevel === 2 && overlayStartBtn.textContent === "Play Again") {
+        currentLevel = 1;
+      }
       initGame();
     }
     state = "running";
@@ -327,13 +330,14 @@
     heldKeys.clear();
     cursor.visible = false;
     initGame();
+    const cfg = LEVELS[currentLevel];
     if (nextLevelBtn) nextLevelBtn.style.display = "none";
     overlayTitle.textContent =
       currentLevel === 1 ? "Emergency Evacuation" : "Level 2 · Competing Hazards";
     overlayDesc.innerHTML =
       currentLevel === 1
-        ? `Save at least <strong>${WIN_TARGET} of ${TOTAL_PEOPLE}</strong> evacuees. Failing condition: <strong>${MAX_LOST} lost</strong> to fire. Click or press <strong>Space</strong> to place Guidance Beacons.`
-        : `Competing fires spread across the atrium and exit hall. Save <strong>${WIN_TARGET} of ${TOTAL_PEOPLE}</strong> evacuees before <strong>${MAX_LOST} are lost</strong>.`;
+        ? `Save at least <strong>${cfg.winTarget} of ${TOTAL_PEOPLE}</strong> evacuees. Failing condition: <strong>${cfg.maxLost} lost</strong> to fire. Click or press <strong>Space</strong> to place Guidance Beacons.`
+        : `Competing fires spread across the atrium and exit hall. Save <strong>${cfg.winTarget} of ${TOTAL_PEOPLE}</strong> evacuees before <strong>${cfg.maxLost} are lost</strong>.`;
     overlayStartBtn.textContent =
       currentLevel === 1 ? "Start Evacuation" : "Start Level 2";
     overlay.classList.remove("hidden");
@@ -350,9 +354,15 @@
     heldKeys.clear();
     startBtn.textContent = "Start";
     startBtn.disabled = false;
-    overlayTitle.textContent = won ? "Evacuation Complete!" : "Evacuation Failed";
+    overlayTitle.textContent =
+      won && currentLevel === 2
+        ? "All Levels Complete!"
+        : won
+        ? "Evacuation Complete!"
+        : "Evacuation Failed";
     overlayDesc.textContent = `${reason} — Evacuated: ${evacuated} / ${TOTAL_PEOPLE} | Lost: ${lost} | Elapsed: ${timerEl.textContent}`;
-    overlayStartBtn.textContent = "Retry (R)";
+    overlayStartBtn.textContent =
+      won && currentLevel === 2 ? "Play Again" : "Retry (R)";
     if (nextLevelBtn) {
       nextLevelBtn.style.display = won && currentLevel < 2 ? "inline-block" : "none";
     }
