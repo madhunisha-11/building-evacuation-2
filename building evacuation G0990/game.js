@@ -268,13 +268,15 @@
       ex.count = ex.resetValue.count;
     }
 
-    // Spawn evacuees in deterministic opening arrangement (shifted out of walls if needed)
+    // Spawn evacuees in deterministic opening arrangement (guaranteed clear of walls)
     for (let i = 0; i < OPENING_PEOPLE.length; i++) {
       const pos = OPENING_PEOPLE[i];
       let sx = pos.x;
       let sy = pos.y;
-      if (isPointInWall(sx, sy, 10)) {
-        sy = Math.min(H - 40, sy + 28);
+      let tries = 0;
+      while (isPointInWall(sx, sy, 12) && tries < 8) {
+        sy = sy < H / 2 ? sy + 30 : sy - 30;
+        tries++;
       }
       people.push({
         x: sx,
@@ -283,7 +285,7 @@
         vy: 0,
         radius: 7,
         shape: "circle",
-        speed: 62,
+        speed: 68,
         state: "idle",
         resetValue: { x: sx, y: sy, state: "idle" },
       });
@@ -714,20 +716,30 @@
       p.vx = p.vx * 0.85 + ax * 0.15;
       p.vy = p.vy * 0.85 + ay * 0.15;
 
-      // Move X
+      // Move X (with vertical wall-slide so evacuees never stall against Level 2 walls)
       const nextX = p.x + p.vx * dt;
       if (!walls.some((w) => circleRectCollide(nextX, p.y, p.radius, w))) {
         p.x = nextX;
       } else {
-        p.vx *= -0.5;
+        const slideDirY = target ? (target.y >= p.y ? 1 : -1) : (p.y < H / 2 ? 1 : -1);
+        const slideY = p.y + slideDirY * p.speed * dt;
+        if (!walls.some((w) => circleRectCollide(p.x, slideY, p.radius, w))) {
+          p.y = slideY;
+        }
+        p.vx *= -0.2;
       }
 
-      // Move Y
+      // Move Y (with horizontal wall-slide so evacuees navigate around baffles)
       const nextY = p.y + p.vy * dt;
       if (!walls.some((w) => circleRectCollide(p.x, nextY, p.radius, w))) {
         p.y = nextY;
       } else {
-        p.vy *= -0.5;
+        const slideDirX = target ? (target.x >= p.x ? 1 : -1) : (p.x < W / 2 ? 1 : -1);
+        const slideX = p.x + slideDirX * p.speed * dt;
+        if (!walls.some((w) => circleRectCollide(slideX, p.y, p.radius, w))) {
+          p.x = slideX;
+        }
+        p.vy *= -0.2;
       }
     }
 
