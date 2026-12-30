@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("start-btn");
+  const muteBtn = document.getElementById("mute-btn");
   const resetBtn = document.getElementById("reset-btn");
   const overlay = document.getElementById("overlay");
   const overlayStartBtn = document.getElementById("overlay-start-btn");
@@ -148,6 +149,62 @@
   let fxEffects = [];
   let resultShown = false;
   let beaconsPlaced = 0;
+  let muted = false;
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playCue(type) {
+    if (muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "action") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(740, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === "warning") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.linearRampToValueAtTime(170, now + 0.16);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    } else if (type === "complete") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.08);
+      osc.frequency.setValueAtTime(659, now + 0.16);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+  }
+
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+      muteBtn.setAttribute("aria-pressed", String(muted));
+    });
+  }
   const reducedMotion =
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const heldKeys = new Set();
@@ -255,6 +312,7 @@
   }
 
   function startGame() {
+    ensureAudio();
     if (state === "ended") {
       initGame();
     }
@@ -286,6 +344,7 @@
   function endGame(won, reason) {
     if (resultShown) return; // ensure only one result appears per run
     resultShown = true;
+    playCue(won ? "complete" : "warning");
     updateHUD(true); // freeze final readout on completion
     state = "ended";
     heldKeys.clear();
@@ -329,6 +388,7 @@
       invalidFlash = { x, y, life: 0.45 };
       statusMessage = "Cannot place beacon on wall or fire!";
       statusTimer = 1.6;
+      playCue("warning");
       return false;
     }
     if (beacons.some((b) => Math.hypot(b.x - x, b.y - y) < 12)) {
@@ -348,6 +408,7 @@
     });
     showFirstHint = false;
     beaconsPlaced++;
+    playCue("action");
     if (!reducedMotion) {
       fxEffects.push({ x, y, r: 10, maxR: 44, life: 0.4, maxLife: 0.4, color: "250, 204, 21" });
     }
