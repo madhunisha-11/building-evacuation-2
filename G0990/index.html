@@ -13,7 +13,7 @@
         <span class="badge">G0990</span>
         <div>
           <h1>Building Evacuation</h1>
-          <span class="sublabel">Level 1 · Tutorial</span>
+          <span id="level-label" class="sublabel">Level 1 · Tutorial</span>
         </div>
       </div>
       <div class="stats">
@@ -53,7 +53,10 @@
             <strong>Guidance Beacons</strong> that direct people toward the green
             <strong>EXITS</strong>.
           </p>
-          <button id="overlay-start-btn" class="btn primary large">Start Evacuation</button>
+          <div style="display:flex; gap:10px; justify-content:center;">
+            <button id="overlay-start-btn" class="btn primary large">Start Evacuation</button>
+            <button id="next-level-btn" class="btn secondary large" style="display:none;">Next Level →</button>
+          </div>
         </div>
       </div>
     </main>

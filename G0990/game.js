@@ -6,6 +6,8 @@
   const resetBtn = document.getElementById("reset-btn");
   const overlay = document.getElementById("overlay");
   const overlayStartBtn = document.getElementById("overlay-start-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
+  const levelLabelEl = document.getElementById("level-label");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
 
@@ -21,29 +23,70 @@
   const WIN_TARGET = 18;
   const MAX_LOST = 6;
 
-  // Building walls (x, y, w, h)
-  const walls = [
-    // Outer boundary
-    { x: 0, y: 0, w: W, h: 16 },
-    { x: 0, y: H - 16, w: W, h: 16 },
-    { x: 0, y: 0, w: 16, h: H },
-    { x: W - 16, y: 0, w: 16, h: H },
+  // Level 1 keeps original layout; Level 2 adds a competing dual-hazard pattern & changed walls
+  const LEVELS = {
+    1: {
+      name: "Level 1 · Tutorial",
+      laterHazardsActive: false,
+      walls: [
+        { x: 0, y: 0, w: W, h: 16 },
+        { x: 0, y: H - 16, w: W, h: 16 },
+        { x: 0, y: 0, w: 16, h: H },
+        { x: W - 16, y: 0, w: 16, h: H },
+        { x: 220, y: 16, w: 16, h: 190 },
+        { x: 220, y: 270, w: 16, h: 170 },
+        { x: 220, y: 206, w: 180, h: 16 },
+        { x: 470, y: 206, w: 190, h: 16 },
+        { x: 460, y: 16, w: 16, h: 120 },
+        { x: 460, y: 290, w: 16, h: 180 },
+        { x: 660, y: 100, w: 16, h: 200 },
+        { x: 660, y: 370, w: 16, h: 154 },
+        { x: 460, y: 360, w: 130, h: 16 },
+      ],
+      hazards: [
+        { x: 340, y: 120, radius: 22, maxRadius: 75, growth: 2.5 },
+      ],
+      labels: [
+        { text: "LOBBY", x: 118, y: 120 },
+        { text: "OFFICE A", x: 340, y: 120 },
+        { text: "CORRIDOR", x: 560, y: 260 },
+        { text: "EXIT HALL", x: 810, y: 270 },
+      ],
+    },
+    2: {
+      name: "Level 2 · Competing Hazards",
+      laterHazardsActive: true,
+      walls: [
+        { x: 0, y: 0, w: W, h: 16 },
+        { x: 0, y: H - 16, w: W, h: 16 },
+        { x: 0, y: 0, w: 16, h: H },
+        { x: W - 16, y: 0, w: 16, h: H },
+        // Central divider with north/south choke points
+        { x: 320, y: 120, w: 16, h: 300 },
+        { x: 580, y: 16, w: 16, h: 200 },
+        { x: 580, y: 320, w: 16, h: 204 },
+        // Horizontal baffles creating competing routes
+        { x: 160, y: 250, w: 160, h: 16 },
+        { x: 410, y: 260, w: 110, h: 16 },
+        { x: 690, y: 180, w: 130, h: 16 },
+        { x: 690, y: 350, w: 130, h: 16 },
+      ],
+      hazards: [
+        { x: 250, y: 140, radius: 20, maxRadius: 95, growth: 3.4 },
+        { x: 500, y: 420, radius: 20, maxRadius: 95, growth: 3.2 },
+        { x: 760, y: 265, radius: 18, maxRadius: 85, growth: 2.8 },
+      ],
+      labels: [
+        { text: "WEST WING", x: 150, y: 110 },
+        { text: "CENTRAL ATRIUM", x: 455, y: 120 },
+        { text: "FIRE ZONE", x: 455, y: 450 },
+        { text: "EAST EXIT", x: 820, y: 270 },
+      ],
+    },
+  };
 
-    // Interior rooms with doorways
-    { x: 220, y: 16, w: 16, h: 190 },
-    { x: 220, y: 270, w: 16, h: 170 },
-
-    { x: 220, y: 206, w: 180, h: 16 },
-    { x: 470, y: 206, w: 190, h: 16 },
-
-    { x: 460, y: 16, w: 16, h: 120 },
-    { x: 460, y: 290, w: 16, h: 180 },
-
-    { x: 660, y: 100, w: 16, h: 200 },
-    { x: 660, y: 370, w: 16, h: 154 },
-
-    { x: 460, y: 360, w: 130, h: 16 },
-  ];
+  let currentLevel = 1;
+  let walls = LEVELS[1].walls;
 
   // Safe exits (interactive objects with position, shape, state, capacity, and resetValue)
   const exits = [
@@ -98,6 +141,10 @@
   }
 
   function initGame() {
+    const cfg = LEVELS[currentLevel];
+    walls = cfg.walls;
+    if (levelLabelEl) levelLabelEl.textContent = cfg.name;
+
     people = [];
     hazards = [];
     beacons = [];
@@ -105,8 +152,8 @@
     lost = 0;
     elapsed = 0;
     hazardTimer = 0;
-    showFirstHint = true;
-    laterHazardsActive = false;
+    showFirstHint = currentLevel === 1;
+    laterHazardsActive = cfg.laterHazardsActive;
     statusMessage = "";
     statusTimer = 0;
     invalidFlash = null;
@@ -117,28 +164,33 @@
       ex.count = ex.resetValue.count;
     }
 
-    // Spawn evacuees in deterministic opening arrangement
+    // Spawn evacuees in deterministic opening arrangement (shifted out of walls if needed)
     for (let i = 0; i < OPENING_PEOPLE.length; i++) {
       const pos = OPENING_PEOPLE[i];
+      let sx = pos.x;
+      let sy = pos.y;
+      if (isPointInWall(sx, sy, 10)) {
+        sy = Math.min(H - 40, sy + 28);
+      }
       people.push({
-        x: pos.x,
-        y: pos.y,
+        x: sx,
+        y: sy,
         vx: 0,
         vy: 0,
         radius: 7,
         shape: "circle",
         speed: 62,
         state: "idle",
-        resetValue: { x: pos.x, y: pos.y, state: "idle" },
+        resetValue: { x: sx, y: sy, state: "idle" },
       });
     }
 
-    // Initial fire source (later hazards remain inactive during tutorial)
-    hazards.push(
-      { x: 340, y: 120, radius: 22, maxRadius: 75, growth: 2.5 }
-    );
+    // Clone level hazards so reset reproduces exact opening radii
+    for (const h of cfg.hazards) {
+      hazards.push({ ...h });
+    }
 
-    updateHUD();
+    updateHUD(true);
   }
 
   function updateHUD(force = false) {
@@ -170,10 +222,15 @@
     heldKeys.clear();
     cursor.visible = false;
     initGame();
-    overlayTitle.textContent = "Emergency Evacuation";
+    if (nextLevelBtn) nextLevelBtn.style.display = "none";
+    overlayTitle.textContent =
+      currentLevel === 1 ? "Emergency Evacuation" : "Level 2 · Competing Hazards";
     overlayDesc.innerHTML =
-      `Save at least <strong>${WIN_TARGET} of ${TOTAL_PEOPLE}</strong> evacuees. Failing condition: <strong>${MAX_LOST} lost</strong> to fire. Click or press <strong>Space</strong> to place Guidance Beacons.`;
-    overlayStartBtn.textContent = "Start Evacuation";
+      currentLevel === 1
+        ? `Save at least <strong>${WIN_TARGET} of ${TOTAL_PEOPLE}</strong> evacuees. Failing condition: <strong>${MAX_LOST} lost</strong> to fire. Click or press <strong>Space</strong> to place Guidance Beacons.`
+        : `Competing fires spread across the atrium and exit hall. Save <strong>${WIN_TARGET} of ${TOTAL_PEOPLE}</strong> evacuees before <strong>${MAX_LOST} are lost</strong>.`;
+    overlayStartBtn.textContent =
+      currentLevel === 1 ? "Start Evacuation" : "Start Level 2";
     overlay.classList.remove("hidden");
     startBtn.textContent = "Start";
     startBtn.disabled = false;
@@ -188,7 +245,18 @@
     overlayTitle.textContent = won ? "Evacuation Complete!" : "Evacuation Failed";
     overlayDesc.textContent = `${reason} — Evacuated: ${evacuated} / ${TOTAL_PEOPLE} | Lost: ${lost} | Elapsed: ${timerEl.textContent}`;
     overlayStartBtn.textContent = "Retry (R)";
+    if (nextLevelBtn) {
+      nextLevelBtn.style.display = won && currentLevel < 2 ? "inline-block" : "none";
+    }
     overlay.classList.remove("hidden");
+  }
+
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => {
+      currentLevel = 2;
+      resetGame();
+      startGame();
+    });
   }
 
   function mapPointerToCanvas(clientX, clientY) {
@@ -498,14 +566,13 @@
       ctx.stroke();
     }
 
-    // Low-contrast room labels
+    // Low-contrast room labels from current level config
     ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
     ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("LOBBY", 118, 120);
-    ctx.fillText("OFFICE A", 340, 120);
-    ctx.fillText("CORRIDOR", 560, 260);
-    ctx.fillText("EXIT HALL", 810, 270);
+    for (const lbl of LEVELS[currentLevel].labels) {
+      ctx.fillText(lbl.text, lbl.x, lbl.y);
+    }
 
     // Exits (idle, selected, completed states)
     for (const ex of exits) {
