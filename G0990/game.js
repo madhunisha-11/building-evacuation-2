@@ -70,6 +70,9 @@
   let hazardTimer = 0;
   let showFirstHint = true;
   let laterHazardsActive = false;
+  let statusMessage = "";
+  let statusTimer = 0;
+  let invalidFlash = null;
   const heldKeys = new Set();
   const cursor = { x: 560, y: 250, visible: false };
 
@@ -101,6 +104,9 @@
     hazardTimer = 0;
     showFirstHint = true;
     laterHazardsActive = false;
+    statusMessage = "";
+    statusTimer = 0;
+    invalidFlash = null;
 
     // Reset exits to opening state
     for (const ex of exits) {
@@ -186,10 +192,19 @@
     };
   }
 
+  function isPointInHazard(x, y) {
+    return hazards.some((h) => Math.hypot(x - h.x, y - h.y) < h.radius);
+  }
+
   // Shared actions mapped from both pointer and keyboard
   function placeBeaconAt(x, y) {
     if (state !== "running") return false;
-    if (isPointInWall(x, y, 6)) return false;
+    if (isPointInWall(x, y, 6) || isPointInHazard(x, y)) {
+      invalidFlash = { x, y, life: 0.45 };
+      statusMessage = "Cannot place beacon on wall or fire!";
+      statusTimer = 1.6;
+      return false;
+    }
     for (const b of beacons) {
       if (b.state === "selected") b.state = "idle";
     }
@@ -266,6 +281,11 @@
 
     elapsed += dt;
     hazardTimer += dt;
+    if (statusTimer > 0) statusTimer = Math.max(0, statusTimer - dt);
+    if (invalidFlash) {
+      invalidFlash.life -= dt;
+      if (invalidFlash.life <= 0) invalidFlash = null;
+    }
 
     // Move keyboard cursor from held keys
     const cursorSpeed = 260;
@@ -322,6 +342,8 @@
         reachedExit.count++;
         if (reachedExit.count >= reachedExit.capacity) {
           reachedExit.state = "completed";
+          statusMessage = "Exit at capacity — rerouting evacuees!";
+          statusTimer = 2.2;
         }
         people.splice(i, 1);
         continue;
@@ -361,7 +383,13 @@
           const blockedByHazard = hazards.some(
             (h) => Math.hypot(cx - h.x, cy - h.y) < h.radius + 35
           );
-          if (blockedByHazard) continue;
+          if (blockedByHazard) {
+            if (statusTimer <= 0) {
+              statusMessage = "Hazard blocking exit — rerouting!";
+              statusTimer = 2.0;
+            }
+            continue;
+          }
           const d = Math.hypot(cx - p.x, cy - p.y);
           const score = ex.state === "selected" ? d * 0.65 : d;
           if (score < bestDist) {
@@ -533,6 +561,31 @@
       ctx.moveTo(cursor.x, cursor.y - 16);
       ctx.lineTo(cursor.x, cursor.y + 16);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Invalid placement flash
+    if (invalidFlash) {
+      const a = Math.min(1, invalidFlash.life / 0.45);
+      ctx.strokeStyle = `rgba(239, 68, 68, ${a})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(invalidFlash.x, invalidFlash.y, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Live status banner on canvas
+    if (state === "running" && statusTimer > 0 && statusMessage) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillRect(W / 2 - 170, 24, 340, 26);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(W / 2 - 170, 24, 340, 26);
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(statusMessage, W / 2, 41);
       ctx.restore();
     }
 
