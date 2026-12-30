@@ -58,6 +58,8 @@
   let elapsed = 0;
   let lastTime = 0;
   let hazardTimer = 0;
+  let showFirstHint = true;
+  let laterHazardsActive = false;
 
   function circleRectCollide(cx, cy, cr, r) {
     const closestX = Math.max(r.x, Math.min(cx, r.x + r.w));
@@ -85,6 +87,8 @@
     lost = 0;
     elapsed = 0;
     hazardTimer = 0;
+    showFirstHint = true;
+    laterHazardsActive = false;
 
     // Spawn evacuees in safe rooms
     let attempts = 0;
@@ -105,10 +109,9 @@
       }
     }
 
-    // Initial fire sources
+    // Initial fire source (later hazards remain inactive during tutorial)
     hazards.push(
-      { x: 340, y: 120, radius: 22, maxRadius: 115, growth: 5.5 },
-      { x: 560, y: 460, radius: 20, maxRadius: 110, growth: 5.0 }
+      { x: 340, y: 120, radius: 22, maxRadius: 75, growth: 2.5 }
     );
 
     updateHUD();
@@ -174,6 +177,7 @@
 
     if (!isPointInWall(x, y, 6)) {
       beacons.push({ x, y, life: 12 });
+      showFirstHint = false;
       if (beacons.length > 5) {
         beacons.shift();
       }
@@ -205,7 +209,7 @@
       }
     }
 
-    if (hazardTimer > 6.5 && hazards.length < 7) {
+    if (laterHazardsActive && hazardTimer > 6.5 && hazards.length < 7) {
       hazardTimer = 0;
       const parent = hazards[Math.floor(Math.random() * hazards.length)];
       const angle = Math.random() * Math.PI * 2;
@@ -319,12 +323,12 @@
   }
 
   function draw() {
-    // Floor
-    ctx.fillStyle = "#0f172a";
+    // Low-contrast architectural floor background
+    ctx.fillStyle = "#0b1120";
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle grid
-    ctx.strokeStyle = "#1e293b";
+    // Subtle blueprint grid
+    ctx.strokeStyle = "#162032";
     ctx.lineWidth = 1;
     for (let x = 0; x < W; x += 40) {
       ctx.beginPath();
@@ -338,6 +342,15 @@
       ctx.lineTo(W, y);
       ctx.stroke();
     }
+
+    // Low-contrast room labels
+    ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("LOBBY", 118, 120);
+    ctx.fillText("OFFICE A", 340, 120);
+    ctx.fillText("CORRIDOR", 560, 260);
+    ctx.fillText("EXIT HALL", 810, 270);
 
     // Exits
     for (const ex of exits) {
@@ -380,10 +393,35 @@
       ctx.fill();
     }
 
-    // Walls
-    ctx.fillStyle = "#475569";
+    // Walls (high-contrast structural barriers)
+    ctx.fillStyle = "#64748b";
     for (const w of walls) {
       ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(w.x, w.y, w.w, w.h);
+    }
+
+    // First-interaction tutorial hint (removed after first beacon placed)
+    if (state === "running" && showFirstHint) {
+      const hx = 560;
+      const hy = 250;
+      ctx.save();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(hx, hy, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.fillRect(hx - 125, hy - 54, 250, 24);
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Click here to place a Guidance Beacon", hx, hy - 38);
+      ctx.restore();
     }
 
     // People
